@@ -4,9 +4,19 @@ Tools for downloading bio data.
 
 Currently, only PDB files from [Alphafold](https://alphafold.ebi.ac.uk/) or [RCSB](https://www.rcsb.org/).
 
+## Run the pre-built version
+
+Just open `dist/index.html` in your browser.
+
+## Build
+
+```bash
+npm install && npm run build
+```
+
 ## Docker
 
-Just run:
+Run:
 
 ```bash
 ./run-bio-data-downloader.sh
