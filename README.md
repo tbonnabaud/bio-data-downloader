@@ -1,2 +1,2 @@
-# bio-data-downloader
-Bio Data Downloader
+# Bio Data Downloader
+Tools for downloading bio data.
