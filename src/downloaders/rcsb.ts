@@ -19,9 +19,14 @@ export async function downloadAllPdbFromRCSB(
   nameList: string[]
 ): Promise<JSZip> {
   const outputZip = new JSZip();
-  await Promise.all(
-    nameList.map((name) => downloadPdbFromRCSB(name, outputZip))
-  );
+  const batchSize = 100;
+
+  for (let i = 0; i < nameList.length; i += batchSize) {
+    const batch = nameList.slice(i, i + batchSize);
+    await Promise.all(
+      batch.map((name) => downloadPdbFromRCSB(name, outputZip))
+    );
+  }
 
   return outputZip;
 }

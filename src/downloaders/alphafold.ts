@@ -72,11 +72,14 @@ export async function downloadAllPdbFromAlphafold(
   const csvContent = [
     "uniprotAccession,isReviewed,globalMetricValue,sequenceLength",
   ];
-  await Promise.all(
-    nameList.map((name) =>
-      downloadPdbFromAlphafold(name, outputZip, csvContent)
-    )
-  );
+  const batchSize = 100;
+
+  for (let i = 0; i < nameList.length; i += batchSize) {
+    const batch = nameList.slice(i, i + batchSize);
+    await Promise.all(
+      batch.map((name) => downloadPdbFromAlphafold(name, outputZip, csvContent))
+    );
+  }
 
   // Add CSV file to ZIP
   outputZip.file("proteins.csv", csvContent.join("\n"));
