@@ -11,6 +11,7 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from tkinter import font as tkfont
 
 import lib
 
@@ -34,9 +35,210 @@ def open_in_file_manager(path: Path) -> None:
         subprocess.Popen(["xdg-open", str(path)])
 
 
+# Colour palette (light theme, teal accent).
+BG = "#f3f5f7"
+CARD = "#ffffff"
+BORDER = "#d9dee4"
+TEXT = "#1f2933"
+MUTED = "#677585"
+ACCENT = "#0f766e"
+ACCENT_HOVER = "#115e59"
+ACCENT_PRESSED = "#134e4a"
+ACCENT_SOFT = "#d5f2ee"
+DISABLED_BG = "#e7ebef"
+DISABLED_FG = "#9aa5b1"
+ERROR = "#b42318"
+SUCCESS = "#067647"
+
+PREFERRED_FONTS = (
+    "Inter",
+    "Segoe UI",
+    "SF Pro Text",
+    "Helvetica Neue",
+    "Cantarell",
+    "Noto Sans",
+    "Ubuntu",
+    "DejaVu Sans",
+)
+
+
+def setup_style(root: tk.Tk) -> None:
+    """Configure a flat, modern ttk theme built on top of 'clam'."""
+    families = set(tkfont.families(root))
+    family = next((f for f in PREFERRED_FONTS if f in families), None)
+    for name in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont"):
+        font = tkfont.nametofont(name)
+        if family:
+            font.configure(family=family)
+        font.configure(size=10)
+    tkfont.nametofont("TkFixedFont").configure(size=10)
+    base = tkfont.nametofont("TkDefaultFont").actual()["family"]
+
+    root.configure(background=BG)
+    root.option_add("*TCombobox*Listbox.background", CARD)
+    root.option_add("*TCombobox*Listbox.foreground", TEXT)
+    root.option_add("*TCombobox*Listbox.selectBackground", ACCENT)
+    root.option_add("*TCombobox*Listbox.selectForeground", "white")
+    root.option_add("*TCombobox*Listbox.font", "TkDefaultFont")
+
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    style.configure(
+        ".",
+        background=BG,
+        foreground=TEXT,
+        bordercolor=BORDER,
+        lightcolor=BORDER,
+        darkcolor=BORDER,
+        troughcolor=DISABLED_BG,
+        focuscolor=ACCENT,
+        selectbackground=ACCENT,
+        selectforeground="white",
+        fieldbackground=CARD,
+        font="TkDefaultFont",
+    )
+    style.map(".", foreground=[("disabled", DISABLED_FG)])
+
+    # Frames and labels
+    style.configure("Card.TFrame", background=CARD, relief="solid", borderwidth=1)
+    style.configure("Card.TLabel", background=CARD)
+    style.configure("CardTitle.TLabel", background=CARD, font=(base, 11, "bold"))
+    style.configure("CardMuted.TLabel", background=CARD, foreground=MUTED)
+    style.configure("Title.TLabel", font=(base, 18, "bold"))
+    style.configure("Subtitle.TLabel", foreground=MUTED)
+    style.configure("Status.TLabel", foreground=MUTED)
+    style.configure(
+        "Badge.TLabel",
+        background=ACCENT_SOFT,
+        foreground=ACCENT_PRESSED,
+        padding=(8, 2),
+        font=(base, 9, "bold"),
+    )
+
+    # Buttons
+    style.configure(
+        "TButton", background=CARD, padding=(12, 5), relief="solid", borderwidth=1
+    )
+    style.map(
+        "TButton",
+        background=[
+            ("disabled", DISABLED_BG),
+            ("pressed", "#e3e8ed"),
+            ("active", "#eef1f4"),
+        ],
+        bordercolor=[("focus", ACCENT)],
+        lightcolor=[("focus", ACCENT)],
+        darkcolor=[("focus", ACCENT)],
+    )
+    style.configure(
+        "Accent.TButton",
+        background=ACCENT,
+        foreground="white",
+        bordercolor=ACCENT,
+        lightcolor=ACCENT,
+        darkcolor=ACCENT,
+        padding=(16, 8),
+        font=(base, 10, "bold"),
+    )
+    style.map(
+        "Accent.TButton",
+        background=[
+            ("disabled", DISABLED_BG),
+            ("pressed", ACCENT_PRESSED),
+            ("active", ACCENT_HOVER),
+        ],
+        foreground=[("disabled", DISABLED_FG)],
+        bordercolor=[("disabled", DISABLED_BG), ("focus", ACCENT_PRESSED)],
+        lightcolor=[
+            ("disabled", DISABLED_BG),
+            ("pressed", ACCENT_PRESSED),
+            ("active", ACCENT_HOVER),
+        ],
+        darkcolor=[
+            ("disabled", DISABLED_BG),
+            ("pressed", ACCENT_PRESSED),
+            ("active", ACCENT_HOVER),
+        ],
+    )
+
+    # Inputs
+    field = {
+        "padding": (8, 5),
+        "arrowcolor": MUTED,
+        "background": CARD,
+        "insertcolor": TEXT,
+    }
+    for name in ("TEntry", "TCombobox", "TSpinbox"):
+        style.configure(name, **field)
+        style.map(
+            name,
+            fieldbackground=[("readonly", CARD), ("disabled", DISABLED_BG)],
+            bordercolor=[("focus", ACCENT)],
+            lightcolor=[("focus", ACCENT)],
+            darkcolor=[("focus", ACCENT)],
+            selectbackground=[("readonly", CARD)],
+            selectforeground=[("readonly", TEXT)],
+        )
+    style.configure(
+        "TCheckbutton",
+        background=CARD,
+        indicatorbackground=CARD,
+        indicatorforeground="white",
+        indicatormargin=(0, 0, 6, 0),
+    )
+    style.map(
+        "TCheckbutton",
+        background=[("active", CARD)],
+        indicatorbackground=[("selected", ACCENT), ("pressed", ACCENT_SOFT)],
+    )
+
+    # Progress bar and scrollbars
+    style.configure(
+        "Accent.Horizontal.TProgressbar",
+        background=ACCENT,
+        troughcolor=DISABLED_BG,
+        bordercolor=DISABLED_BG,
+        lightcolor=ACCENT,
+        darkcolor=ACCENT,
+        thickness=8,
+    )
+    for orient in ("Vertical", "Horizontal"):
+        style.configure(
+            f"{orient}.TScrollbar",
+            background="#cfd6dd",
+            troughcolor=CARD,
+            bordercolor=CARD,
+            lightcolor="#cfd6dd",
+            darkcolor="#cfd6dd",
+            arrowcolor=MUTED,
+            gripcount=0,
+            arrowsize=12,
+        )
+        style.map(f"{orient}.TScrollbar", background=[("active", "#b3bec9")])
+
+
+def style_text(widget: tk.Text, *, mono: bool = False) -> None:
+    """Make a classic tk.Text widget match the ttk theme."""
+    widget.configure(
+        background=CARD,
+        foreground=TEXT,
+        insertbackground=TEXT,
+        selectbackground=ACCENT_SOFT,
+        selectforeground=TEXT,
+        relief="flat",
+        borderwidth=0,
+        highlightthickness=1,
+        highlightbackground=BORDER,
+        highlightcolor=ACCENT,
+        padx=8,
+        pady=6,
+        font="TkFixedFont" if mono else "TkTextFont",
+    )
+
+
 class App(ttk.Frame):
     def __init__(self, master: tk.Tk) -> None:
-        super().__init__(master, padding=12)
+        super().__init__(master, padding=(18, 16))
         self.master = master
         self.events: queue.Queue[tuple] = queue.Queue()
         self.cancel_event: threading.Event | None = None
@@ -59,88 +261,107 @@ class App(ttk.Frame):
 
     # ------------------------------------------------------------------ UI
 
+    def _card(self, row: int, title: str = "", *, expand: bool = False):
+        """A white bordered panel with a bold title; returns (panel, title label)."""
+        card = ttk.Frame(self, style="Card.TFrame", padding=(14, 10, 14, 14))
+        card.grid(row=row, column=0, sticky="nsew", pady=(0, 10))
+        card.columnconfigure(0, weight=1)
+        if expand:
+            self.rowconfigure(row, weight=1)
+        heading = ttk.Label(card, text=title, style="CardTitle.TLabel")
+        heading.grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+        return card, heading
+
     def _build(self) -> None:
         self.columnconfigure(0, weight=1)
 
+        # Header
+        header = ttk.Frame(self)
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 14))
+        ttk.Label(header, text="🧬 Bio Data Downloader", style="Title.TLabel").pack(
+            anchor="w"
+        )
         ttk.Label(
-            self, text="🧬 Bio Data Downloader ⬇️", font=("TkDefaultFont", 16, "bold")
-        ).grid(row=0, column=0, sticky="w", pady=(0, 10))
+            header,
+            text="Batch-download structure files from public databases.",
+            style="Subtitle.TLabel",
+        ).pack(anchor="w")
 
         # Data type / source selectors
-        selectors = ttk.Frame(self)
-        selectors.grid(row=1, column=0, sticky="ew")
-        selectors.columnconfigure((1, 3), weight=1)
-        ttk.Label(selectors, text="Data type:").grid(row=0, column=0, padx=(0, 6))
+        selectors, _ = self._card(1, "Source")
+        selectors.columnconfigure((0, 1), weight=1, uniform="sel")
+        ttk.Label(selectors, text="Data type", style="CardMuted.TLabel").grid(
+            row=1, column=0, sticky="w", padx=(0, 12)
+        )
+        ttk.Label(selectors, text="Data source", style="CardMuted.TLabel").grid(
+            row=1, column=1, sticky="w"
+        )
         type_box = ttk.Combobox(
             selectors,
             textvariable=self.data_type,
             values=list(DATA_TYPES),
             state="readonly",
         )
-        type_box.grid(row=0, column=1, sticky="ew", padx=(0, 12))
+        type_box.grid(row=2, column=0, sticky="ew", padx=(0, 12), pady=(2, 0))
         type_box.bind("<<ComboboxSelected>>", lambda _e: self._on_data_type_changed())
-        ttk.Label(selectors, text="Data source:").grid(row=0, column=2, padx=(0, 6))
         self.source_box = ttk.Combobox(
             selectors, textvariable=self.source_name, state="readonly"
         )
-        self.source_box.grid(row=0, column=3, sticky="ew")
+        self.source_box.grid(row=2, column=1, sticky="ew", pady=(2, 0))
         self.source_box.bind(
             "<<ComboboxSelected>>", lambda _e: self._on_source_changed()
         )
 
         # Identifiers
-        self.form = ttk.LabelFrame(self, padding=8)
-        self.form.grid(row=2, column=0, sticky="nsew", pady=10)
-        self.form.columnconfigure(0, weight=1)
-        self.form.rowconfigure(1, weight=1)
-        self.rowconfigure(2, weight=1)
-
+        self.form, self.form_title = self._card(2, expand=True)
+        self.form.rowconfigure(2, weight=1)
+        self.count_label = ttk.Label(self.form, text="0 ID", style="Badge.TLabel")
+        self.count_label.grid(row=0, column=1, sticky="e", pady=(0, 8))
         ttk.Label(
-            self.form, text="Enter IDs (one per line; commas and spaces also accepted):"
-        ).grid(row=0, column=0, columnspan=2, sticky="w")
-        self.ids_text = tk.Text(self.form, height=10, width=60, wrap="word", undo=True)
-        self.ids_text.grid(row=1, column=0, sticky="nsew")
+            self.form,
+            text="One identifier per line — commas and spaces also accepted.",
+            style="CardMuted.TLabel",
+        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 6))
+        self.ids_text = tk.Text(self.form, height=6, width=60, wrap="word", undo=True)
+        style_text(self.ids_text, mono=True)
+        self.ids_text.grid(row=2, column=0, sticky="nsew")
         scroll = ttk.Scrollbar(self.form, command=self.ids_text.yview)
-        scroll.grid(row=1, column=1, sticky="ns")
+        scroll.grid(row=2, column=1, sticky="ns", padx=(4, 0))
         self.ids_text.configure(yscrollcommand=scroll.set)
         self.ids_text.bind("<<Modified>>", self._on_ids_modified)
 
-        ids_buttons = ttk.Frame(self.form)
-        ids_buttons.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        ids_buttons = ttk.Frame(self.form, style="Card.TFrame", borderwidth=0)
+        ids_buttons.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         ttk.Button(
-            ids_buttons, text="Load from file…", command=self._load_ids_file
+            ids_buttons, text="📂 Load from file…", command=self._load_ids_file
         ).pack(side="left")
         self.example_button = ttk.Button(
-            ids_buttons, text="Load example", command=self._load_example
+            ids_buttons, text="✨ Load example", command=self._load_example
         )
         self.example_button.pack(side="left", padx=6)
         ttk.Button(
             ids_buttons,
             text="Clear",
             command=lambda: self.ids_text.delete("1.0", "end"),
-        ).pack(side="left")
-        self.count_label = ttk.Label(ids_buttons, text="0 ID")
-        self.count_label.pack(side="right")
+        ).pack(side="right")
 
         # Output and options
-        options = ttk.Frame(self)
-        options.grid(row=3, column=0, sticky="ew")
-        options.columnconfigure(1, weight=1)
-        ttk.Label(options, text="Output folder:").grid(
-            row=0, column=0, sticky="w", padx=(0, 6)
-        )
+        options, _ = self._card(3, "Output")
+        options.columnconfigure(0, weight=1)
         out_entry = ttk.Entry(options, textvariable=self.output_dir)
-        out_entry.grid(row=0, column=1, sticky="ew")
+        out_entry.grid(row=1, column=0, sticky="ew")
         out_entry.bind("<Key>", lambda _e: setattr(self, "output_chosen_by_user", True))
         ttk.Button(options, text="Browse…", command=self._choose_output).grid(
-            row=0, column=2, padx=(6, 0)
+            row=1, column=1, padx=(6, 0)
         )
 
-        more = ttk.Frame(options)
-        more.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
-        ttk.Label(more, text="Parallel downloads:").pack(side="left")
+        more = ttk.Frame(options, style="Card.TFrame", borderwidth=0)
+        more.grid(row=2, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        ttk.Label(more, text="Parallel downloads", style="Card.TLabel").pack(
+            side="left"
+        )
         ttk.Spinbox(more, from_=1, to=32, width=4, textvariable=self.jobs).pack(
-            side="left", padx=(6, 18)
+            side="left", padx=(8, 24)
         )
         ttk.Checkbutton(
             more, text="Overwrite existing files", variable=self.overwrite
@@ -148,39 +369,45 @@ class App(ttk.Frame):
 
         # Action buttons
         actions = ttk.Frame(self)
-        actions.grid(row=4, column=0, sticky="ew", pady=10)
+        actions.grid(row=4, column=0, sticky="ew", pady=(0, 12))
         actions.columnconfigure(0, weight=1)
-        self.download_button = ttk.Button(actions, text="Download", command=self._start)
+        self.download_button = ttk.Button(
+            actions, text="⬇  Download", command=self._start, style="Accent.TButton"
+        )
         self.download_button.grid(row=0, column=0, sticky="ew")
         self.cancel_button = ttk.Button(
             actions, text="Cancel", command=self._cancel, state="disabled"
         )
-        self.cancel_button.grid(row=0, column=1, padx=(6, 0))
+        self.cancel_button.grid(row=0, column=1, sticky="ns", padx=(8, 0))
         self.open_button = ttk.Button(
             actions, text="Open folder", command=self._open_output, state="disabled"
         )
-        self.open_button.grid(row=0, column=2, padx=(6, 0))
+        self.open_button.grid(row=0, column=2, sticky="ns", padx=(8, 0))
 
         # Progress and log
-        self.progress = ttk.Progressbar(self, mode="determinate")
-        self.progress.grid(row=5, column=0, sticky="ew")
-        ttk.Label(self, textvariable=self.status).grid(
-            row=6, column=0, sticky="w", pady=(4, 4)
+        log_card, _ = self._card(5, "Activity", expand=True)
+        log_card.rowconfigure(3, weight=1)
+        self.progress = ttk.Progressbar(
+            log_card, mode="determinate", style="Accent.Horizontal.TProgressbar"
         )
-
-        log_frame = ttk.Frame(self)
-        log_frame.grid(row=7, column=0, sticky="nsew")
-        log_frame.columnconfigure(0, weight=1)
-        log_frame.rowconfigure(0, weight=1)
-        self.rowconfigure(7, weight=1)
-        self.log = tk.Text(log_frame, height=8, state="disabled", wrap="none")
-        self.log.grid(row=0, column=0, sticky="nsew")
-        log_scroll = ttk.Scrollbar(log_frame, command=self.log.yview)
-        log_scroll.grid(row=0, column=1, sticky="ns")
+        self.progress.grid(row=1, column=0, columnspan=2, sticky="ew")
+        ttk.Label(log_card, textvariable=self.status, style="CardMuted.TLabel").grid(
+            row=2, column=0, columnspan=2, sticky="w", pady=(6, 8)
+        )
+        self.log = tk.Text(log_card, height=6, state="disabled", wrap="none")
+        style_text(self.log, mono=True)
+        self.log.configure(background="#f8fafb")
+        self.log.grid(row=3, column=0, sticky="nsew")
+        log_scroll = ttk.Scrollbar(log_card, command=self.log.yview)
+        log_scroll.grid(row=3, column=1, sticky="ns", padx=(4, 0))
         self.log.configure(yscrollcommand=log_scroll.set)
-        self.log.tag_configure("error", foreground="#a71f1f")
-        self.log.tag_configure("skipped", foreground="#777777")
-        self.log.tag_configure("summary", font=("TkDefaultFont", 10, "bold"))
+        self.log.tag_configure("ok", foreground=SUCCESS)
+        self.log.tag_configure("error", foreground=ERROR)
+        self.log.tag_configure("skipped", foreground=MUTED)
+        bold = tkfont.nametofont("TkFixedFont").actual()
+        self.log.tag_configure(
+            "summary", font=(bold["family"], bold["size"], "bold"), spacing1=4
+        )
 
         self._update_download_state()
 
@@ -220,7 +447,9 @@ class App(ttk.Frame):
 
     def _on_source_changed(self) -> None:
         source = lib.SOURCES[self.source_id]
-        self.form.configure(text=f" {self.data_type.get()} files from {source.name} ")
+        self.form_title.configure(
+            text=f"{self.data_type.get()} files from {source.name}"
+        )
         if not self.output_chosen_by_user:
             self.output_dir.set(str(Path.cwd() / f"{source.id}_pdb_files"))
         has_example = example_file(source.id).is_file()
@@ -351,7 +580,7 @@ class App(ttk.Frame):
                 elif skipped:
                     self._log(f"{item_id}: skipped (already exists)", "skipped")
                 else:
-                    self._log(f"{item_id}: ok")
+                    self._log(f"{item_id}: ok", "ok")
             elif kind == "done":
                 _, report, total = event
                 self._finish(report, total)
@@ -400,7 +629,9 @@ class App(ttk.Frame):
 def main() -> None:
     root = tk.Tk()
     root.title(APP_TITLE)
-    root.minsize(560, 560)
+    setup_style(root)
+    root.update_idletasks()
+    root.minsize(root.winfo_reqwidth(), root.winfo_reqheight())
     app = App(root)
     root.protocol("WM_DELETE_WINDOW", app.on_close)
     root.mainloop()
