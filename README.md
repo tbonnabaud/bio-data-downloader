@@ -1,14 +1,28 @@
 # Bio Data Downloader
 
-Command-line tool for downloading bio data.
+Tool for downloading bio data, with a graphical interface and a command line.
 
 Currently, only PDB files from [AlphaFold](https://alphafold.ebi.ac.uk/) or [RCSB](https://www.rcsb.org/).
 
 ## Requirements
 
-Python 3.9 or later. Only the standard library is used: nothing to install.
+Python 3.10 or later. Only the standard library is used: nothing to install.
 
-## Usage
+## Graphical interface
+
+```bash
+python3 gui.py
+```
+
+Choose the data type and source, paste identifiers (or load them from a file,
+or load the example), choose the output folder and click **Download**. Progress
+and errors are shown in the window; a download can be cancelled, and the output
+folder opened when it is done.
+
+tkinter is part of the standard library, but some Linux distributions ship it
+as a separate package (`python3-tkinter` on Fedora, `python3-tk` on Debian/Ubuntu).
+
+## Command line
 
 ```bash
 python3 cli.py {alphafold,rcsb} IDS_FILE [-o OUTPUT_DIR] [-j JOBS] [--overwrite]

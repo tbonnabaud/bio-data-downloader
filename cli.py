@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
-from typing import List, Optional
 
 import lib
 
@@ -47,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -70,8 +69,14 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     width = len(str(len(ids)))
 
-    def on_progress(done: int, total: int, item_id: str, error: Optional[str], skipped: bool) -> None:
-        status = f"ERROR: {error}" if error else ("skipped (already exists)" if skipped else "ok")
+    def on_progress(
+        done: int, total: int, item_id: str, error: str | None, skipped: bool
+    ) -> None:
+        status = (
+            f"ERROR: {error}"
+            if error
+            else ("skipped (already exists)" if skipped else "ok")
+        )
         print(f"[{done:>{width}}/{total}] {item_id} {status}", file=sys.stderr)
 
     try:

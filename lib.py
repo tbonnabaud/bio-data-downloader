@@ -11,14 +11,15 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
 
 USER_AGENT = "bio-data-downloader"
 TIMEOUT = 60  # seconds
@@ -38,19 +39,23 @@ class DownloadError(Exception):
     """Raised when a single identifier cannot be downloaded."""
 
 
+class Cancelled(Exception):
+    """Raised for identifiers not started before the batch was cancelled."""
+
+
 # --------------------------------------------------------------------------
 # Input
 # --------------------------------------------------------------------------
 
 
-def parse_ids(text: str) -> List[str]:
+def parse_ids(text: str) -> list[str]:
     """Extract identifiers from text.
 
     Identifiers may be separated by commas, whitespace or newlines.
     Anything after a ``#`` on a line is a comment. Duplicates are removed,
     keeping the first occurrence.
     """
-    ids: List[str] = []
+    ids: list[str] = []
     seen = set()
     for line in text.splitlines():
         line = line.split("#", 1)[0]
@@ -61,7 +66,7 @@ def parse_ids(text: str) -> List[str]:
     return ids
 
 
-def read_ids(path: os.PathLike | str) -> List[str]:
+def read_ids(path: os.PathLike | str) -> list[str]:
     """Read identifiers from a text file (see :func:`parse_ids`)."""
     return parse_ids(Path(path).read_text(encoding="utf-8"))
 
@@ -102,7 +107,9 @@ def fetch_json(url: str):
 def write_atomic(path: Path, data: bytes) -> None:
     """Write ``data`` to ``path`` without ever leaving a truncated file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".part")
+    fd, tmp_name = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.", suffix=".part"
+    )
     try:
         with os.fdopen(fd, "wb") as tmp:
             tmp.write(data)
@@ -124,7 +131,9 @@ def rcsb_pdb_path(pdb_id: str, out_dir: Path) -> Path:
     return out_dir / f"{pdb_id}.pdb"
 
 
-def download_pdb_rcsb(pdb_id: str, out_dir: Path, skip_existing: bool = True) -> "ItemResult":
+def download_pdb_rcsb(
+    pdb_id: str, out_dir: Path, skip_existing: bool = True
+) -> ItemResult:
     path = rcsb_pdb_path(pdb_id, out_dir)
     if skip_existing and path.exists():
         return ItemResult(pdb_id, skipped=True)
@@ -171,7 +180,9 @@ def prediction_metadata(entry: dict) -> dict:
     }
 
 
-def download_pdb_alphafold(uniprot_id: str, out_dir: Path, skip_existing: bool = True) -> "ItemResult":
+def download_pdb_alphafold(
+    uniprot_id: str, out_dir: Path, skip_existing: bool = True
+) -> ItemResult:
     # The prediction entry is always fetched so that proteins.csv is complete,
     # even when the PDB file itself is already on disk.
     entry = get_prediction(uniprot_id)
@@ -187,17 +198,19 @@ def download_pdb_alphafold(uniprot_id: str, out_dir: Path, skip_existing: bool =
     return ItemResult(uniprot_id, metadata=metadata)
 
 
-def write_alphafold_csv(out_dir: Path, rows: List[dict]) -> Path:
+def write_alphafold_csv(out_dir: Path, rows: list[dict]) -> Path:
     path = out_dir / ALPHAFOLD_CSV_NAME
     out_dir.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=ALPHAFOLD_CSV_HEADER)
         writer.writeheader()
         for row in rows:
-            writer.writerow({
-                key: str(value).lower() if isinstance(value, bool) else value
-                for key, value in row.items()
-            })
+            writer.writerow(
+                {
+                    key: str(value).lower() if isinstance(value, bool) else value
+                    for key, value in row.items()
+                }
+            )
     return path
 
 
@@ -210,7 +223,7 @@ def write_alphafold_csv(out_dir: Path, rows: List[dict]) -> Path:
 class ItemResult:
     id: str
     skipped: bool = False
-    metadata: Optional[dict] = None
+    metadata: dict | None = None
 
 
 @dataclass
@@ -218,26 +231,29 @@ class Source:
     id: str
     name: str
     download_one: Callable[[str, Path, bool], ItemResult]
-    finalize: Optional[Callable[[Path, List[ItemResult]], None]] = None
+    finalize: Callable[[Path, list[ItemResult]], None] | None = None
 
 
-def _finalize_alphafold(out_dir: Path, results: List[ItemResult]) -> None:
+def _finalize_alphafold(out_dir: Path, results: list[ItemResult]) -> None:
     rows = [r.metadata for r in results if r.metadata is not None]
     if rows:
         write_alphafold_csv(out_dir, rows)
 
 
-SOURCES: Dict[str, Source] = {
-    "alphafold": Source("alphafold", "AlphaFold", download_pdb_alphafold, _finalize_alphafold),
+SOURCES: dict[str, Source] = {
+    "alphafold": Source(
+        "alphafold", "AlphaFold", download_pdb_alphafold, _finalize_alphafold
+    ),
     "rcsb": Source("rcsb", "RCSB", download_pdb_rcsb),
 }
 
 
 @dataclass
 class DownloadReport:
-    downloaded: List[str] = field(default_factory=list)
-    skipped: List[str] = field(default_factory=list)
-    failed: Dict[str, str] = field(default_factory=dict)
+    downloaded: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    failed: dict[str, str] = field(default_factory=dict)
+    cancelled: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -245,20 +261,24 @@ class DownloadReport:
 
 
 # on_progress(done, total, id, error_message_or_None, skipped)
-ProgressCallback = Callable[[int, int, str, Optional[str], bool], None]
+ProgressCallback = Callable[[int, int, str, str | None, bool], None]
 
 
 def download_all(
     source_id: str,
-    ids: List[str],
+    ids: list[str],
     out_dir: os.PathLike | str,
     workers: int = 8,
     skip_existing: bool = True,
-    on_progress: Optional[ProgressCallback] = None,
+    on_progress: ProgressCallback | None = None,
+    cancel: threading.Event | None = None,
 ) -> DownloadReport:
     """Download every identifier in ``ids`` from ``source_id`` into ``out_dir``.
 
     Failures do not stop the batch: they are collected in the report.
+    Setting ``cancel`` stops starting new downloads; downloads in progress
+    finish, and the identifiers never started are listed in
+    ``report.cancelled``. ``on_progress`` is not called for those.
     """
     if source_id not in SOURCES:
         raise ValueError(f"Invalid data source: {source_id}")
@@ -267,27 +287,34 @@ def download_all(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     report = DownloadReport()
-    results: Dict[str, ItemResult] = {}
+    results: dict[str, ItemResult] = {}
     total = len(ids)
 
+    def task(item_id: str) -> ItemResult:
+        if cancel is not None and cancel.is_set():
+            raise Cancelled()
+        return source.download_one(item_id, out_dir, skip_existing)
+
+    done = 0
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        futures = {
-            pool.submit(source.download_one, item_id, out_dir, skip_existing): item_id
-            for item_id in ids
-        }
-        for done, future in enumerate(as_completed(futures), start=1):
+        futures = {pool.submit(task, item_id): item_id for item_id in ids}
+        for future in as_completed(futures):
             item_id = futures[future]
-            error: Optional[str] = None
+            error: str | None = None
             skipped = False
             try:
                 result = future.result()
-            except Exception as exc:  # one failure must not stop the batch
+            except Cancelled:
+                report.cancelled.append(item_id)
+                continue
+            except Exception as exc:  # noqa: BLE001 - one failure must not stop the batch
                 error = str(exc) or exc.__class__.__name__
                 report.failed[item_id] = error
             else:
                 results[item_id] = result
                 skipped = result.skipped
                 (report.skipped if skipped else report.downloaded).append(item_id)
+            done += 1
             if on_progress:
                 on_progress(done, total, item_id, error, skipped)
 
