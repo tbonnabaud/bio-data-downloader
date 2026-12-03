@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Command-line interface for bio-data-downloader."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+import lib
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Download PDB files from AlphaFold or RCSB into a directory.",
+    )
+    parser.add_argument(
+        "source",
+        choices=sorted(lib.SOURCES),
+        help="data source",
+    )
+    parser.add_argument(
+        "ids_file",
+        type=Path,
+        help="text file with one identifier per line (commas and spaces also accepted, "
+        "'#' starts a comment)",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        type=Path,
+        help="output directory (default: ./<source>_pdb_files)",
+    )
+    parser.add_argument(
+        "-j",
+        "--jobs",
+        type=int,
+        default=8,
+        help="number of parallel downloads (default: 8)",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="download files again even if they already exist",
+    )
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.jobs < 1:
+        parser.error("--jobs must be at least 1")
+
+    try:
+        ids = lib.read_ids(args.ids_file)
+    except OSError as error:
+        parser.error(f"cannot read {args.ids_file}: {error.strerror or error}")
+    if not ids:
+        parser.error(f"no identifier found in {args.ids_file}")
+
+    source = lib.SOURCES[args.source]
+    out_dir = args.output or Path(f"{source.id}_pdb_files")
+    print(
+        f"Downloading {len(ids)} PDB file(s) from {source.name} into {out_dir}/",
+        file=sys.stderr,
+    )
+
+    width = len(str(len(ids)))
+
+    def on_progress(done: int, total: int, item_id: str, error: Optional[str], skipped: bool) -> None:
+        status = f"ERROR: {error}" if error else ("skipped (already exists)" if skipped else "ok")
+        print(f"[{done:>{width}}/{total}] {item_id} {status}", file=sys.stderr)
+
+    try:
+        report = lib.download_all(
+            args.source,
+            ids,
+            out_dir,
+            workers=args.jobs,
+            skip_existing=not args.overwrite,
+            on_progress=on_progress,
+        )
+    except KeyboardInterrupt:
+        print("\nInterrupted. Run the same command again to resume.", file=sys.stderr)
+        return 130
+
+    print(
+        f"\nDone: {len(report.downloaded)} downloaded, "
+        f"{len(report.skipped)} skipped, {len(report.failed)} failed.",
+        file=sys.stderr,
+    )
+    if report.failed:
+        print("Failed identifiers:", file=sys.stderr)
+        for item_id in ids:
+            if item_id in report.failed:
+                print(f"  {item_id}: {report.failed[item_id]}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
