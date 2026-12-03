@@ -29,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
         "-o",
         "--output",
         type=Path,
-        help="output directory (default: ./<source>_pdb_files)",
+        help="output directory (default: ./output/<source>_pdb_files)",
     )
     parser.add_argument(
         "-j",
@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"no identifier found in {args.ids_file}")
 
     source = lib.SOURCES[args.source]
-    out_dir = args.output or Path(f"{source.id}_pdb_files")
+    out_dir = args.output or Path("output") / f"{source.id}_pdb_files"
     print(
         f"Downloading {len(ids)} PDB file(s) from {source.name} into {out_dir}/",
         file=sys.stderr,

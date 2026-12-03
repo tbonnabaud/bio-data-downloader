@@ -451,7 +451,7 @@ class App(ttk.Frame):
             text=f"{self.data_type.get()} files from {source.name}"
         )
         if not self.output_chosen_by_user:
-            self.output_dir.set(str(Path.cwd() / f"{source.id}_pdb_files"))
+            self.output_dir.set(str(Path.cwd() / "output" / f"{source.id}_pdb_files"))
         has_example = example_file(source.id).is_file()
         self.example_button.configure(state="normal" if has_example else "disabled")
 

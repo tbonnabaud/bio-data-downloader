@@ -32,7 +32,7 @@ python3 cli.py {alphafold,rcsb} IDS_FILE [-o OUTPUT_DIR] [-j JOBS] [--overwrite]
   accepted as separators, and `#` starts a comment.
   - RCSB: PDB identifiers (e.g. `1KMS`).
   - AlphaFold: UniProt accessions (e.g. `P69905`).
-- `-o OUTPUT_DIR`: output directory (default: `./<source>_pdb_files`).
+- `-o OUTPUT_DIR`: output directory (default: `./output/<source>_pdb_files`).
 - `-j JOBS`: number of parallel downloads (default: 8).
 - `--overwrite`: download files again even if they already exist.
 
