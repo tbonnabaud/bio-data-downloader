@@ -244,6 +244,7 @@ class App(ttk.Frame):
         self.cancel_event: threading.Event | None = None
         self.worker: threading.Thread | None = None
         self.output_chosen_by_user = False
+        self.current_source_id: str | None = None
         self.last_output: Path | None = None
 
         self.data_type = tk.StringVar(value=next(iter(DATA_TYPES)))
@@ -447,6 +448,9 @@ class App(ttk.Frame):
 
     def _on_source_changed(self) -> None:
         source = lib.SOURCES[self.source_id]
+        if self.current_source_id not in (None, source.id):
+            self.ids_text.delete("1.0", "end")
+        self.current_source_id = source.id
         self.form_title.configure(
             text=f"{self.data_type.get()} files from {source.name}"
         )
