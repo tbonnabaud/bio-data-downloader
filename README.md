@@ -1,25 +1,78 @@
 # Bio Data Downloader
 
-Tools for downloading bio data.
+Tool for downloading bio data, with a graphical interface and a command line.
 
-Currently, only PDB files from [Alphafold](https://alphafold.ebi.ac.uk/) or [RCSB](https://www.rcsb.org/).
+Currently, only PDB files from [AlphaFold](https://alphafold.ebi.ac.uk/) or [RCSB](https://www.rcsb.org/).
 
-## Run the pre-built version
+## Requirements
 
-Just open `dist/index.html` in your browser.
+Python 3.10 or later. Only the standard library is used: nothing to install.
 
-## Build
-
-```bash
-npm install && npm run build
-```
-
-## Docker
-
-Run:
+## Graphical interface
 
 ```bash
-./run-bio-data-downloader.sh
+python3 gui.py
 ```
 
-And go to http://127.0.0.1:8080/.
+Choose the data type and source, paste identifiers (or load them from a file,
+or load the example), choose the output folder and click **Download**. Progress
+and errors are shown in the window; a download can be cancelled, and the output
+folder opened when it is done.
+
+tkinter is part of the standard library, but some Linux distributions ship it
+as a separate package (`python3-tkinter` on Fedora, `python3-tk` on Debian/Ubuntu).
+
+## Command line
+
+```bash
+python3 cli.py {alphafold,rcsb} IDS_FILE [-o OUTPUT_DIR] [-j JOBS] [--overwrite]
+```
+
+- `IDS_FILE`: text file with one identifier per line. Commas and spaces are also
+  accepted as separators, and `#` starts a comment.
+  - RCSB: PDB identifiers (e.g. `1KMS`).
+  - AlphaFold: UniProt accessions (e.g. `P69905`).
+- `-o OUTPUT_DIR`: output directory (default: `./output/<source>_pdb_files`).
+- `-j JOBS`: number of parallel downloads (default: 8).
+- `--overwrite`: download files again even if they already exist.
+
+Files already present in the output directory are skipped, so an interrupted
+download can be resumed by running the same command again. A failed identifier
+does not stop the others: failures are listed at the end and the exit code is 1.
+
+### Examples
+
+```bash
+python3 cli.py rcsb examples/rcsb_ids.txt -o rcsb_files
+python3 cli.py alphafold examples/alphafold_ids.txt -o alphafold_files
+```
+
+## Output
+
+RCSB:
+
+```
+OUTPUT_DIR/
+├── 1KMS.pdb
+└── ...
+```
+
+AlphaFold:
+
+```
+OUTPUT_DIR/
+├── pdb/
+│   ├── P69905.pdb
+│   └── ...
+└── proteins.csv   # uniprotAccession,isReviewed,globalMetricValue,sequenceLength
+```
+
+## Use as a library
+
+```python
+import lib
+
+ids = lib.read_ids("examples/rcsb_ids.txt")
+report = lib.download_all("rcsb", ids, "rcsb_files")
+print(report.downloaded, report.skipped, report.failed)
+```
