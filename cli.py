@@ -35,8 +35,16 @@ def build_parser() -> argparse.ArgumentParser:
         "-j",
         "--jobs",
         type=int,
-        default=8,
-        help="number of parallel downloads (default: 8)",
+        default=lib.DEFAULT_WORKERS,
+        help=f"number of parallel downloads (default: {lib.DEFAULT_WORKERS})",
+    )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=lib.MIN_INTERVAL,
+        metavar="SECONDS",
+        help="minimum delay between two requests to the same server, all "
+        f"downloads together (default: {lib.MIN_INTERVAL})",
     )
     parser.add_argument(
         "--overwrite",
@@ -52,6 +60,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
+    if args.delay < 0:
+        parser.error("--delay must not be negative")
 
     try:
         ids = lib.read_ids(args.ids_file)
@@ -87,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
             workers=args.jobs,
             skip_existing=not args.overwrite,
             on_progress=on_progress,
+            min_interval=args.delay,
         )
     except KeyboardInterrupt:
         print("\nInterrupted. Run the same command again to resume.", file=sys.stderr)

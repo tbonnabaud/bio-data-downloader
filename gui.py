@@ -250,7 +250,7 @@ class App(ttk.Frame):
         self.data_type = tk.StringVar(value=next(iter(DATA_TYPES)))
         self.source_name = tk.StringVar()
         self.output_dir = tk.StringVar()
-        self.jobs = tk.IntVar(value=8)
+        self.jobs = tk.IntVar(value=lib.DEFAULT_WORKERS)
         self.overwrite = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value="Enter identifiers, then click Download.")
 

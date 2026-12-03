@@ -25,7 +25,7 @@ as a separate package (`python3-tkinter` on Fedora, `python3-tk` on Debian/Ubunt
 ## Command line
 
 ```bash
-python3 cli.py {alphafold,rcsb} IDS_FILE [-o OUTPUT_DIR] [-j JOBS] [--overwrite]
+python3 cli.py {alphafold,rcsb} IDS_FILE [-o OUTPUT_DIR] [-j JOBS] [--delay SECONDS] [--overwrite]
 ```
 
 - `IDS_FILE`: text file with one identifier per line. Commas and spaces are also
@@ -33,12 +33,19 @@ python3 cli.py {alphafold,rcsb} IDS_FILE [-o OUTPUT_DIR] [-j JOBS] [--overwrite]
   - RCSB: PDB identifiers (e.g. `1KMS`).
   - AlphaFold: UniProt accessions (e.g. `P69905`).
 - `-o OUTPUT_DIR`: output directory (default: `./output/<source>_pdb_files`).
-- `-j JOBS`: number of parallel downloads (default: 8).
+- `-j JOBS`: number of parallel downloads (default: 4).
+- `--delay SECONDS`: minimum delay between two requests to the same server, all
+  parallel downloads together (default: 0.1).
 - `--overwrite`: download files again even if they already exist.
 
 Files already present in the output directory are skipped, so an interrupted
 download can be resumed by running the same command again. A failed identifier
 does not stop the others: failures are listed at the end and the exit code is 1.
+
+When a server answers "429 Too Many Requests", every request to that server
+pauses, for as long as its `Retry-After` header asks (2 minutes at most), or
+else for a delay that doubles at each new attempt. Network errors and server
+errors (5xx) are retried the same way, up to 6 attempts in all.
 
 ### Examples
 
