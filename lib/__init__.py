@@ -9,6 +9,7 @@ from .batch import (
     ProgressCallback,
     StartCallback,
     download_all,
+    format_duration,
 )
 from .errors import Cancelled, DownloadError
 from .ids import parse_ids, read_ids
@@ -31,6 +32,7 @@ __all__ = [
     "download_all",
     "fetch",
     "fetch_json",
+    "format_duration",
     "parse_ids",
     "read_ids",
 ]

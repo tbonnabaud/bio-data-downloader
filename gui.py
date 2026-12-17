@@ -626,7 +626,8 @@ class App(ttk.Frame):
         parts.append(f"{len(report.failed)} failed")
         if report.cancelled:
             parts.append(f"{len(report.cancelled)} cancelled")
-        summary = "Done: " + ", ".join(parts) + "."
+        duration = lib.format_duration(report.elapsed)
+        summary = f"Done in {duration}: " + ", ".join(parts) + "."
         self._log(summary, "summary")
         self.status.set(summary)
         if self.last_output and self.last_output.is_dir():

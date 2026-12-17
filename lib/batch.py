@@ -2,6 +2,7 @@
 
 import os
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -20,10 +21,22 @@ class DownloadReport:
     skipped: list[str] = field(default_factory=list)
     failed: dict[str, str] = field(default_factory=dict)
     cancelled: list[str] = field(default_factory=list)
+    elapsed: float = 0.0  # seconds, for the whole batch
 
     @property
     def ok(self) -> bool:
         return not self.failed
+
+
+def format_duration(seconds: float) -> str:
+    """Return a duration such as ``8.4 s``, ``3 min 12 s`` or ``1 h 05 min 09 s``."""
+    if round(seconds, 1) < 60:
+        return f"{seconds:.1f} s"
+    minutes, secs = divmod(round(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours} h {minutes:02d} min {secs:02d} s"
+    return f"{minutes} min {secs:02d} s"
 
 
 # on_start(number_of_ids_to_download, number_of_ids_skipped)
@@ -63,6 +76,7 @@ def download_all(
     ``on_wait`` is called before each wait for a retry, from the thread that
     waits, but never at the same time as ``on_progress``.
     """
+    started = time.monotonic()
     if source_id not in SOURCES:
         raise ValueError(f"Invalid data source: {source_id}")
     source = SOURCES[source_id]
@@ -133,4 +147,5 @@ def download_all(
             # Keep the input order in summary files.
             source.finalize(out_dir, [results[i] for i in ids if i in results])
 
+    report.elapsed = time.monotonic() - started
     return report

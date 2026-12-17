@@ -111,7 +111,8 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
     print(
-        f"\nDone: {len(report.downloaded)} downloaded, "
+        f"\nDone in {lib.format_duration(report.elapsed)}: "
+        f"{len(report.downloaded)} downloaded, "
         f"{len(report.skipped)} skipped, {len(report.failed)} failed.",
         file=sys.stderr,
     )
