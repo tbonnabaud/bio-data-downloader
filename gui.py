@@ -519,6 +519,7 @@ class App(ttk.Frame):
         self.last_output = Path(out).expanduser()
         out_dir = self.last_output
         source_id = self.source_id
+        source_name = lib.SOURCES[source_id].name
         skip_existing = not self.overwrite.get()
         cancel_event = self.cancel_event = threading.Event()
 
@@ -526,12 +527,13 @@ class App(ttk.Frame):
         self.log.delete("1.0", "end")
         self.log.configure(state="disabled")
         self.progress.configure(maximum=len(ids), value=0)
-        self.status.set(
-            f"Downloading {len(ids)} file(s) from {lib.SOURCES[source_id].name}…"
-        )
+        self.status.set("Checking existing files…")
         self.download_button.configure(state="disabled")
         self.cancel_button.configure(state="normal")
         self.open_button.configure(state="disabled")
+
+        def on_start(total, skipped):
+            self.events.put(("start", total, skipped, source_name))
 
         def on_progress(done, total, item_id, error, skipped):
             self.events.put(("progress", done, total, item_id, error, skipped))
@@ -546,6 +548,7 @@ class App(ttk.Frame):
                     out_dir,
                     workers=jobs,
                     skip_existing=skip_existing,
+                    on_start=on_start,
                     on_progress=on_progress,
                     cancel=cancel_event,
                 )
@@ -572,7 +575,15 @@ class App(ttk.Frame):
             except queue.Empty:
                 break
             kind = event[0]
-            if kind == "progress":
+            if kind == "start":
+                _, total, skipped, source_name = event
+                # With nothing to download, show a full bar.
+                self.progress.configure(maximum=total or 1, value=0 if total else 1)
+                if skipped:
+                    self._log(f"{skipped} file(s) already present, skipped.", "skipped")
+                if total and not self.cancel_event.is_set():
+                    self.status.set(f"Downloading {total} file(s) from {source_name}…")
+            elif kind == "progress":
                 _, done, total, item_id, error, skipped = event
                 self.progress.configure(value=done)
                 if not self.cancel_event.is_set():

@@ -70,12 +70,15 @@ def main(argv: list[str] | None = None) -> int:
 
     source = lib.SOURCES[args.source]
     out_dir = args.output or Path("output") / f"{source.id}_pdb_files"
-    print(
-        f"Downloading {len(ids)} PDB file(s) from {source.name} into {out_dir}/",
-        file=sys.stderr,
-    )
 
-    width = len(str(len(ids)))
+    def on_start(total: int, skipped: int) -> None:
+        if skipped:
+            print(f"{skipped} file(s) already present, skipped.", file=sys.stderr)
+        if total:
+            print(
+                f"Downloading {total} PDB file(s) from {source.name} into {out_dir}/",
+                file=sys.stderr,
+            )
 
     def on_progress(
         done: int, total: int, item_id: str, error: str | None, skipped: bool
@@ -85,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
             if error
             else ("skipped (already exists)" if skipped else "ok")
         )
+        width = len(str(total))
         print(f"[{done:>{width}}/{total}] {item_id} {status}", file=sys.stderr)
 
     try:
@@ -94,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
             out_dir,
             workers=args.jobs,
             skip_existing=not args.overwrite,
+            on_start=on_start,
             on_progress=on_progress,
             min_interval=args.delay,
         )

@@ -32,4 +32,13 @@ def download_pdb_rcsb(
     return ItemResult(pdb_id)
 
 
-SOURCE = Source("rcsb", "RCSB", download_pdb_rcsb)
+def find_existing_rcsb(out_dir: Path, ids: list[str]) -> dict[str, ItemResult]:
+    """Return the identifiers whose PDB file is already in ``out_dir``."""
+    return {
+        pdb_id: ItemResult(pdb_id, skipped=True)
+        for pdb_id in ids
+        if rcsb_pdb_path(pdb_id, out_dir).exists()
+    }
+
+
+SOURCE = Source("rcsb", "RCSB", download_pdb_rcsb, find_existing_rcsb)

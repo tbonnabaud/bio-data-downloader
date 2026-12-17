@@ -38,8 +38,9 @@ python3 cli.py {alphafold,rcsb} IDS_FILE [-o OUTPUT_DIR] [-j JOBS] [--delay SECO
   parallel downloads together (default: 0.1).
 - `--overwrite`: download files again even if they already exist.
 
-Files already present in the output directory are skipped, so an interrupted
-download can be resumed by running the same command again. A failed identifier
+Files already present in the output directory are set aside before the download
+starts: they cost no request and no delay, and are not counted in the progress.
+An interrupted download can thus be resumed by running the same command again. A failed identifier
 does not stop the others: failures are listed at the end and the exit code is 1.
 
 When a server answers "429 Too Many Requests", every request to that server
@@ -73,6 +74,10 @@ OUTPUT_DIR/
 │   └── ...
 └── proteins.csv   # uniprotAccession,isReviewed,globalMetricValue,sequenceLength
 ```
+
+`proteins.csv` is also used to skip files without any request: the metadata of a
+PDB file that has no row in it is fetched again. Rows from previous downloads into
+the same directory are kept.
 
 ## Use as a library
 

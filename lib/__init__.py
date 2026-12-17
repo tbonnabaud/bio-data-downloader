@@ -3,7 +3,13 @@
 Only the Python standard library is used.
 """
 
-from .batch import DEFAULT_WORKERS, DownloadReport, ProgressCallback, download_all
+from .batch import (
+    DEFAULT_WORKERS,
+    DownloadReport,
+    ProgressCallback,
+    StartCallback,
+    download_all,
+)
 from .errors import Cancelled, DownloadError
 from .ids import parse_ids, read_ids
 from .net import MIN_INTERVAL, Http, fetch, fetch_json
@@ -20,6 +26,7 @@ __all__ = [
     "ItemResult",
     "ProgressCallback",
     "Source",
+    "StartCallback",
     "download_all",
     "fetch",
     "fetch_json",
