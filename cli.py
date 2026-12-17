@@ -91,6 +91,9 @@ def main(argv: list[str] | None = None) -> int:
         width = len(str(total))
         print(f"[{done:>{width}}/{total}] {item_id} {status}", file=sys.stderr)
 
+    def on_wait(seconds: float, reason: str) -> None:
+        print(f"Waiting {seconds:.1f} s before retrying: {reason}", file=sys.stderr)
+
     try:
         report = lib.download_all(
             args.source,
@@ -100,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
             skip_existing=not args.overwrite,
             on_start=on_start,
             on_progress=on_progress,
+            on_wait=on_wait,
             min_interval=args.delay,
         )
     except KeyboardInterrupt:

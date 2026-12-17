@@ -12,7 +12,7 @@ from .batch import (
 )
 from .errors import Cancelled, DownloadError
 from .ids import parse_ids, read_ids
-from .net import MIN_INTERVAL, Http, fetch, fetch_json
+from .net import MIN_INTERVAL, Http, WaitCallback, fetch, fetch_json
 from .sources import SOURCES, ItemResult, Source
 
 __all__ = [
@@ -27,6 +27,7 @@ __all__ = [
     "ProgressCallback",
     "Source",
     "StartCallback",
+    "WaitCallback",
     "download_all",
     "fetch",
     "fetch_json",

@@ -47,6 +47,7 @@ When a server answers "429 Too Many Requests", every request to that server
 pauses, for as long as its `Retry-After` header asks (2 minutes at most), or
 else for a delay that doubles at each new attempt. Network errors and server
 errors (5xx) are retried the same way, up to 6 attempts in all.
+Each of these waits is shown in the log, with its duration and its cause.
 
 ### Examples
 

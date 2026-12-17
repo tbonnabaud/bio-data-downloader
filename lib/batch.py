@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .errors import Cancelled
-from .net import MIN_INTERVAL, Http
+from .net import MIN_INTERVAL, Http, WaitCallback
 from .sources import SOURCES, ItemResult
 
 DEFAULT_WORKERS = 4
@@ -43,6 +43,7 @@ def download_all(
     cancel: threading.Event | None = None,
     min_interval: float = MIN_INTERVAL,
     on_start: StartCallback | None = None,
+    on_wait: WaitCallback | None = None,
 ) -> DownloadReport:
     """Download every identifier in ``ids`` from ``source_id`` into ``out_dir``.
 
@@ -59,6 +60,8 @@ def download_all(
 
     Requests to one host are spaced by at least ``min_interval`` seconds,
     across all ``workers``; an HTTP 429 pauses every request to that host.
+    ``on_wait`` is called before each wait for a retry, from the thread that
+    waits, but never at the same time as ``on_progress``.
     """
     if source_id not in SOURCES:
         raise ValueError(f"Invalid data source: {source_id}")
@@ -68,7 +71,14 @@ def download_all(
 
     if cancel is None:
         cancel = threading.Event()
-    http = Http(min_interval, cancel)
+    callback_lock = threading.Lock()
+
+    def notify_wait(seconds: float, reason: str) -> None:
+        if on_wait:
+            with callback_lock:
+                on_wait(seconds, reason)
+
+    http = Http(min_interval, cancel, notify_wait)
 
     report = DownloadReport()
     results: dict[str, ItemResult] = {}
@@ -110,7 +120,8 @@ def download_all(
                         )
                     done += 1
                     if on_progress:
-                        on_progress(done, total, item_id, error, skipped)
+                        with callback_lock:
+                            on_progress(done, total, item_id, error, skipped)
             except BaseException:
                 # KeyboardInterrupt, for instance: wake up the threads waiting to
                 # retry, so that leaving the pool does not wait for them.

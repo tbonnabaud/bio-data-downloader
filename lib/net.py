@@ -8,6 +8,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from .errors import Cancelled, DownloadError
@@ -19,6 +20,9 @@ RETRY_DELAY = 2  # seconds, doubled after each failed attempt (with jitter)
 MAX_RETRY_DELAY = 60  # seconds, cap of the exponential backoff
 MAX_RETRY_AFTER = 120  # seconds, cap of the delay a server may ask for
 MIN_INTERVAL = 0.1  # seconds between two requests to the same host
+
+# on_wait(seconds, reason), called before waiting to retry a request
+WaitCallback = Callable[[float, str], None]
 
 
 class RateLimiter:
@@ -94,9 +98,11 @@ class Http:
         self,
         min_interval: float = MIN_INTERVAL,
         cancel: threading.Event | None = None,
+        on_wait: WaitCallback | None = None,
     ) -> None:
         self.min_interval = min_interval
         self.cancel = cancel
+        self.on_wait = on_wait
         self._limiters: dict[str, RateLimiter] = {}
         self._lock = threading.Lock()
 
@@ -113,6 +119,8 @@ class Http:
         Transient failures (network errors, HTTP 429 and 5xx) are retried.
         On HTTP 429 every request to the same host is paused, for as long
         as the server asks in ``Retry-After`` when it says so.
+        ``self.on_wait`` is called before each wait for a retry, but not for
+        the short delays that space out requests.
         Raises Cancelled if ``self.cancel`` is set while waiting.
         """
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -124,22 +132,29 @@ class Http:
                     return response.read()
             except urllib.error.HTTPError as error:
                 transient = error.code == 429 or error.code >= 500
+                reason = f"{error.code} - {url}"
                 if not transient or attempt == RETRIES:
-                    raise DownloadError(f"{error.code} - {url}") from error
+                    raise DownloadError(reason) from error
                 delay = retry_after(error)
                 if delay is None:
                     delay = backoff(attempt)
                 delay = min(delay, MAX_RETRY_AFTER)
                 if error.code == 429:
                     limiter.pause(delay)
+                    self._notify_wait(delay, reason)
                     continue  # limiter.wait() does the waiting
             except (urllib.error.URLError, OSError) as error:
+                reason = f"{getattr(error, 'reason', error)} - {url}"
                 if attempt == RETRIES:
-                    reason = getattr(error, "reason", error)
-                    raise DownloadError(f"{reason} - {url}") from error
+                    raise DownloadError(reason) from error
                 delay = backoff(attempt)
+            self._notify_wait(delay, reason)
             _sleep(delay, self.cancel)
         raise AssertionError("unreachable")
+
+    def _notify_wait(self, seconds: float, reason: str) -> None:
+        if self.on_wait:
+            self.on_wait(seconds, reason)
 
     def fetch_json(self, url: str):
         try:

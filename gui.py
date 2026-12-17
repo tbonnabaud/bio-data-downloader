@@ -403,6 +403,7 @@ class App(ttk.Frame):
         self.log.tag_configure("ok", foreground=SUCCESS)
         self.log.tag_configure("error", foreground=ERROR)
         self.log.tag_configure("skipped", foreground=MUTED)
+        self.log.tag_configure("wait", foreground=MUTED)
         bold = tkfont.nametofont("TkFixedFont").actual()
         self.log.tag_configure(
             "summary", font=(bold["family"], bold["size"], "bold"), spacing1=4
@@ -538,6 +539,9 @@ class App(ttk.Frame):
         def on_progress(done, total, item_id, error, skipped):
             self.events.put(("progress", done, total, item_id, error, skipped))
 
+        def on_wait(seconds, reason):
+            self.events.put(("wait", seconds, reason))
+
         # The worker thread must not touch any Tk object: it only uses the
         # values captured above and talks to the UI through self.events.
         def run():
@@ -550,6 +554,7 @@ class App(ttk.Frame):
                     skip_existing=skip_existing,
                     on_start=on_start,
                     on_progress=on_progress,
+                    on_wait=on_wait,
                     cancel=cancel_event,
                 )
             except Exception as error:  # noqa: BLE001 - the UI must always be told the worker ended
@@ -594,6 +599,9 @@ class App(ttk.Frame):
                     self._log(f"{item_id}: skipped (already exists)", "skipped")
                 else:
                     self._log(f"{item_id}: ok", "ok")
+            elif kind == "wait":
+                _, seconds, reason = event
+                self._log(f"Waiting {seconds:.1f} s before retrying: {reason}", "wait")
             elif kind == "done":
                 _, report, total = event
                 self._finish(report, total)
