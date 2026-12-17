@@ -1,6 +1,8 @@
 """Download predicted structures from the AlphaFold database."""
 
 import csv
+import io
+import json
 import urllib.parse
 from pathlib import Path
 
@@ -20,6 +22,10 @@ ALPHAFOLD_CSV_HEADER = [
 
 def alphafold_pdb_path(uniprot_id: str, out_dir: Path) -> Path:
     return out_dir / "pdb" / f"{uniprot_id}.pdb"
+
+
+def alphafold_metadata_path(uniprot_id: str, out_dir: Path) -> Path:
+    return out_dir / "metadata" / f"{uniprot_id}.json"
 
 
 def get_prediction(uniprot_id: str, http: Http | None = None) -> dict:
@@ -45,85 +51,85 @@ def prediction_metadata(entry: dict) -> dict:
     }
 
 
+def write_metadata(uniprot_id: str, out_dir: Path, entry: dict) -> None:
+    """Save the prediction entry as returned by the API."""
+    data = json.dumps(entry, indent=2, ensure_ascii=False) + "\n"
+    write_atomic(alphafold_metadata_path(uniprot_id, out_dir), data.encode("utf-8"))
+
+
+def read_metadata(path: Path) -> dict | None:
+    """Return the prediction entry saved in ``path``, or None if unusable."""
+    try:
+        entry = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return entry if isinstance(entry, dict) else None
+
+
 def download_pdb_alphafold(
     uniprot_id: str, out_dir: Path, skip_existing: bool = True, http: Http | None = None
 ) -> ItemResult:
     http = http or Http()
     # The prediction entry is fetched even when the PDB file is already on disk:
-    # find_existing_alphafold() leaves such a file to us only when proteins.csv
-    # has no row for it.
+    # find_existing_alphafold() leaves such a file to us only when its metadata
+    # file is missing or unusable.
     entry = get_prediction(uniprot_id, http)
-    metadata = prediction_metadata(entry)
+    write_metadata(uniprot_id, out_dir, entry)
     path = alphafold_pdb_path(uniprot_id, out_dir)
     if skip_existing and path.exists():
-        return ItemResult(uniprot_id, skipped=True, metadata=metadata)
+        return ItemResult(uniprot_id, skipped=True)
 
     pdb_url = entry.get("pdbUrl")
     if not pdb_url:
         raise DownloadError(f"PDB URL not found for ID: {uniprot_id}")
     write_atomic(path, http.fetch(pdb_url))
-    return ItemResult(uniprot_id, metadata=metadata)
-
-
-def read_alphafold_csv(out_dir: Path) -> dict[str, dict]:
-    """Return the rows of proteins.csv by accession.
-
-    The file only saves requests: if it is missing or unusable, the result is
-    empty and the metadata is fetched again.
-    """
-    path = out_dir / ALPHAFOLD_CSV_NAME
-    try:
-        with path.open(newline="", encoding="utf-8") as handle:
-            reader = csv.DictReader(handle)
-            if reader.fieldnames != ALPHAFOLD_CSV_HEADER:
-                return {}
-            return {
-                row["uniprotAccession"]: row
-                for row in reader
-                # Columns are missing (None) or in excess (None key) in a
-                # damaged row.
-                if row["uniprotAccession"]
-                and None not in row
-                and None not in row.values()
-            }
-    except (OSError, UnicodeDecodeError, csv.Error):
-        return {}
+    return ItemResult(uniprot_id)
 
 
 def find_existing_alphafold(out_dir: Path, ids: list[str]) -> dict[str, ItemResult]:
-    """Return the identifiers with both a PDB file and a row in proteins.csv."""
-    rows = read_alphafold_csv(out_dir)
+    """Return the identifiers with both a PDB file and a usable metadata file."""
     return {
-        uniprot_id: ItemResult(uniprot_id, skipped=True, metadata=rows[uniprot_id])
+        uniprot_id: ItemResult(uniprot_id, skipped=True)
         for uniprot_id in ids
-        if uniprot_id in rows and alphafold_pdb_path(uniprot_id, out_dir).exists()
+        if alphafold_pdb_path(uniprot_id, out_dir).exists()
+        and read_metadata(alphafold_metadata_path(uniprot_id, out_dir)) is not None
     }
 
 
-def write_alphafold_csv(out_dir: Path, rows: list[dict]) -> Path:
+def write_alphafold_csv(out_dir: Path) -> Path | None:
+    """Rebuild proteins.csv from the metadata files.
+
+    Only the proteins whose PDB file is on disk get a row. Nothing is written
+    when there is no such protein.
+    """
+    rows = []
+    for meta_path in sorted((out_dir / "metadata").glob("*.json")):
+        uniprot_id = meta_path.stem
+        if not alphafold_pdb_path(uniprot_id, out_dir).exists():
+            continue
+        entry = read_metadata(meta_path)
+        if entry is not None:
+            rows.append(prediction_metadata(entry))
+    if not rows:
+        return None
+
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=ALPHAFOLD_CSV_HEADER)
+    writer.writeheader()
+    for row in rows:
+        writer.writerow(
+            {
+                key: str(value).lower() if isinstance(value, bool) else value
+                for key, value in row.items()
+            }
+        )
     path = out_dir / ALPHAFOLD_CSV_NAME
-    out_dir.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=ALPHAFOLD_CSV_HEADER)
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(
-                {
-                    key: str(value).lower() if isinstance(value, bool) else value
-                    for key, value in row.items()
-                }
-            )
+    write_atomic(path, buffer.getvalue().encode("utf-8"))
     return path
 
 
 def _finalize_alphafold(out_dir: Path, results: list[ItemResult]) -> None:
-    rows = [r.metadata for r in results if r.metadata is not None]
-    if rows:
-        # Keep the rows of files downloaded by previous runs.
-        written = {row["uniprotAccession"] for row in rows}
-        previous = read_alphafold_csv(out_dir)
-        rows += [row for key, row in previous.items() if key not in written]
-        write_alphafold_csv(out_dir, rows)
+    write_alphafold_csv(out_dir)
 
 
 SOURCE = Source(

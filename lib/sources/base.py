@@ -11,7 +11,6 @@ from ..net import Http
 class ItemResult:
     id: str
     skipped: bool = False
-    metadata: dict | None = None
 
 
 @dataclass

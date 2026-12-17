@@ -73,12 +73,19 @@ OUTPUT_DIR/
 ├── pdb/
 │   ├── P69905.pdb
 │   └── ...
-└── proteins.csv   # uniprotAccession,isReviewed,globalMetricValue,sequenceLength
+├── metadata/
+│   ├── P69905.json   # prediction entry, as returned by the AlphaFold API
+│   └── ...
+└── proteins.csv      # uniprotAccession,isReviewed,globalMetricValue,sequenceLength
 ```
 
-`proteins.csv` is also used to skip files without any request: the metadata of a
-PDB file that has no row in it is fetched again. Rows from previous downloads into
-the same directory are kept.
+Each metadata file is saved as soon as its entry is fetched. A protein whose PDB
+and metadata files are both present is skipped without any request; the metadata
+of a PDB file without a metadata file is fetched again.
+
+`proteins.csv` is rebuilt at the end of each run, even an interrupted one, from
+the metadata files: it has one row for each PDB file in the directory, including
+those from previous downloads.
 
 ## Use as a library
 
