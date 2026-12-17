@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Graphical interface (tkinter) for bio-data-downloader."""
 
-from __future__ import annotations
-
 import os
 import queue
 import subprocess

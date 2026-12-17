@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Command-line interface for bio-data-downloader."""
 
-from __future__ import annotations
-
 import argparse
 import sys
 from pathlib import Path

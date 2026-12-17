@@ -1,7 +1,5 @@
 """Download a batch of identifiers from one source, in parallel."""
 
-from __future__ import annotations
-
 import os
 import threading
 from collections.abc import Callable

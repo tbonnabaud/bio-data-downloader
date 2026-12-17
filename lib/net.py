@@ -1,7 +1,5 @@
 """HTTP helpers: per-host rate limiting, retries with backoff, cancellation."""
 
-from __future__ import annotations
-
 import email.utils
 import json
 import random

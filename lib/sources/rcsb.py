@@ -1,7 +1,5 @@
 """Download PDB files from RCSB."""
 
-from __future__ import annotations
-
 import gzip
 import urllib.parse
 from pathlib import Path

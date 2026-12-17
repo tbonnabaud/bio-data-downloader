@@ -1,7 +1,5 @@
 """Download predicted structures from the AlphaFold database."""
 
-from __future__ import annotations
-
 import csv
 import urllib.parse
 from pathlib import Path
