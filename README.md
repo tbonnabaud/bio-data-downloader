@@ -35,7 +35,7 @@ python3 cli.py {alphafold,rcsb} IDS_FILE [-o OUTPUT_DIR] [-j JOBS] [--delay SECO
 - `-o OUTPUT_DIR`: output directory (default: `./output/<source>_pdb_files`).
 - `-j JOBS`: number of parallel downloads (default: 4).
 - `--delay SECONDS`: minimum delay between two requests to the same server, all
-  parallel downloads together (default: 0.5).
+  parallel downloads together (default: 0.3).
 - `--overwrite`: download files again even if they already exist.
 
 Files already present in the output directory are set aside before the download

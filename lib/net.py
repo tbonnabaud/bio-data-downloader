@@ -19,7 +19,7 @@ RETRIES = 6
 RETRY_DELAY = 2  # seconds, doubled after each failed attempt (with jitter)
 MAX_RETRY_DELAY = 60  # seconds, cap of the exponential backoff
 MAX_RETRY_AFTER = 120  # seconds, cap of the delay a server may ask for
-MIN_INTERVAL = 0.5  # seconds between two requests to the same host
+MIN_INTERVAL = 0.3  # seconds between two requests to the same host
 
 # on_wait(seconds, reason), called before waiting to retry a request
 WaitCallback = Callable[[float, str], None]

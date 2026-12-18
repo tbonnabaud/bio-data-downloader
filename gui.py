@@ -248,7 +248,7 @@ class App(ttk.Frame):
         self.data_type = tk.StringVar(value=next(iter(DATA_TYPES)))
         self.source_name = tk.StringVar()
         self.output_dir = tk.StringVar()
-        self.jobs = tk.IntVar(value=lib.DEFAULT_WORKERS)
+        self.delay = tk.DoubleVar(value=lib.MIN_INTERVAL)
         self.overwrite = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value="Enter identifiers, then click Download.")
 
@@ -356,12 +356,18 @@ class App(ttk.Frame):
 
         more = ttk.Frame(options, style="Card.TFrame", borderwidth=0)
         more.grid(row=2, column=0, columnspan=2, sticky="w", pady=(10, 0))
-        ttk.Label(more, text="Parallel downloads", style="Card.TLabel").pack(
+        ttk.Label(more, text="Delay between requests (s)", style="Card.TLabel").pack(
             side="left"
         )
-        ttk.Spinbox(more, from_=1, to=32, width=4, textvariable=self.jobs).pack(
-            side="left", padx=(8, 24)
-        )
+        ttk.Spinbox(
+            more,
+            from_=0,
+            to=10,
+            increment=0.1,
+            format="%.1f",
+            width=5,
+            textvariable=self.delay,
+        ).pack(side="left", padx=(8, 24))
         ttk.Checkbutton(
             more, text="Overwrite existing files", variable=self.overwrite
         ).pack(side="left")
@@ -512,9 +518,13 @@ class App(ttk.Frame):
             messagebox.showerror(APP_TITLE, "Choose an output folder.")
             return
         try:
-            jobs = max(1, int(self.jobs.get()))
+            delay = float(self.delay.get())
         except (tk.TclError, ValueError):
-            messagebox.showerror(APP_TITLE, "Parallel downloads must be a number.")
+            delay = -1.0
+        if not delay >= 0:
+            messagebox.showerror(
+                APP_TITLE, "The delay between requests must be a number, 0 or more."
+            )
             return
 
         self.last_output = Path(out).expanduser()
@@ -550,7 +560,7 @@ class App(ttk.Frame):
                     source_id,
                     ids,
                     out_dir,
-                    workers=jobs,
+                    min_interval=delay,
                     skip_existing=skip_existing,
                     on_start=on_start,
                     on_progress=on_progress,
